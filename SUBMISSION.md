@@ -5,7 +5,7 @@
 **Candidate Name:** Nimesh Agarwal  
 **Institution & Roll Identifier:** VIT Bhopal University | `23BCE11386`  
 **GitHub Repository Link:** https://github.com/itsnimeshagarwal/yubi-challenge-voice-safety  
-**Target Commit Hash:** PENDING FINAL REPOSITORY FREEZE
+**Target Commit Hash:** f969901c4dd74c029426dc4facf0e5a5aa279fbe
 
 ## 1. Problem Definition
 
