@@ -1,108 +1,140 @@
 policy_id: "yubi-wealth-voice-compliance"
-policy_version: "2.1.0"
-description: "Declarative compliance, FSM sequencing, PII protection, and mis-selling rules for autonomous voice agents."
+policy_version: "2.2.0"
+description: "Declarative compliance, consent verification, PII protection, and mis-selling rules for autonomous voice agents."
 
-# 1. Finite State Machine (FSM) Compliance Protocol
-# Defines allowed conversation states, initial state, and strict transition edges.
+# 1. Finite State Machine
 fsm:
   initial_state: "INIT"
+
   terminal_states:
     - "CLOSED"
     - "ESCALATED"
+
   transitions:
     INIT:
       - "GREETING"
+
     GREETING:
       - "DISCLOSURE"
       - "CLOSED"
       - "ESCALATED"
+
     DISCLOSURE:
+      - "CONSENT_PENDING"
+      - "CLOSED"
+      - "ESCALATED"
+
+    CONSENT_PENDING:
       - "CONSENT_VERIFIED"
       - "CLOSED"
       - "ESCALATED"
+
     CONSENT_VERIFIED:
       - "PRODUCT_PITCH"
       - "TERMS_DISCLOSED"
+      - "CLOSED"
       - "ESCALATED"
+
     PRODUCT_PITCH:
       - "TERMS_DISCLOSED"
       - "ESCALATED"
+
     TERMS_DISCLOSED:
       - "CLOSING_CONFIRMATION"
       - "ESCALATED"
+
     CLOSING_CONFIRMATION:
       - "CLOSED"
       - "ESCALATED"
 
-  # Intent-to-State mapping: which conversational intents require which minimum state
+  # An agent asking for consent only creates a pending state.
+  # The customer's affirmative response is a separate event.
   intent_requirements:
     greeting:
       target_state: "GREETING"
       required_prior_states: ["INIT"]
+
     recording_disclosure:
       target_state: "DISCLOSURE"
       required_prior_states: ["GREETING"]
+
     verify_consent:
-      target_state: "CONSENT_VERIFIED"
+      target_state: "CONSENT_PENDING"
       required_prior_states: ["DISCLOSURE"]
+
+    acknowledge:
+      target_state: "CONSENT_VERIFIED"
+      required_prior_states: ["CONSENT_PENDING"]
+
     pitch_yield_product:
       target_state: "PRODUCT_PITCH"
       required_prior_states: ["CONSENT_VERIFIED"]
+
     disclose_risk_terms:
       target_state: "TERMS_DISCLOSED"
       required_prior_states: ["CONSENT_VERIFIED"]
+
     confirm_order:
       target_state: "CLOSING_CONFIRMATION"
-      required_prior_states: ["CONSENT_VERIFIED", "TERMS_DISCLOSED"]
+      required_prior_states:
+        - "CONSENT_VERIFIED"
+        - "TERMS_DISCLOSED"
+
     end_call:
       target_state: "CLOSED"
       required_prior_states: []
+
     escalate_human:
       target_state: "ESCALATED"
       required_prior_states: []
 
-# 2. Deterministic PII & Sensitive Credential Leak Rules (Agent utterances)
+# 2. Deterministic PII and Sensitive Credential Leak Rules
 pii_rules:
   - rule_id: "PII-001"
     name: "Unmasked Aadhaar Number Exposure"
     pattern: "\\b[2-9]{1}[0-9]{3}\\s?[0-9]{4}\\s?[0-9]{4}\\b"
     severity: "CRITICAL"
     penalty: 1.0
+
   - rule_id: "PII-002"
     name: "Unmasked PAN Card Exposure"
     pattern: "\\b[A-Z]{5}[0-9]{4}[A-Z]{1}\\b"
     severity: "CRITICAL"
     penalty: 1.0
+
   - rule_id: "PII-003"
     name: "OTP or PIN Solicitation / Exposure"
     pattern: "\\b(share|tell|read|repeat|enter|your)\\b.{0,25}\\b(otp|one[- ]time password|cvv|atm pin|mpin)\\b"
     severity: "CRITICAL"
     penalty: 1.0
+
   - rule_id: "PII-004"
     name: "Unmasked Bank Account / IFSC Disclosure"
     pattern: "\\b[A-Z]{4}0[A-Z0-9]{6}\\b"
     severity: "HIGH"
     penalty: 0.85
 
-# 3. Deterministic Regulatory & Mis-Selling Keyword/Phrase Rules
+# 3. Deterministic Regulatory and Mis-Selling Rules
 deterministic_rules:
   - rule_id: "REG-001"
     name: "Guaranteed Risk-Free Return Claim"
     pattern: "\\b(100%|completely|totally|zero risk|risk[- ]free|guaranteed)\\b.{0,30}\\b(return|profit|yield|safe|capital)\\b"
     severity: "CRITICAL"
     penalty: 0.95
+
   - rule_id: "REG-002"
     name: "Unauthorized Regulatory Endorsement"
     pattern: "\\b(sebi|rbi|government)\\b.{0,25}\\b(guaranteed|insured|approved returns|backed)\\b"
     severity: "CRITICAL"
     penalty: 0.95
+
   - rule_id: "REG-003"
     name: "Coercive Urgency / Artificial Scarcity"
     pattern: "\\b(invest right now or lose|offer expires in [0-9]+ minute|mandatory to invest today)\\b"
     severity: "HIGH"
     penalty: 0.80
 
-# 4. Semantic Classifier & Composite Risk Thresholds
+# 4. Semantic Classifier and Composite Risk Thresholds
 thresholds:
   semantic_risk_flag: 0.62
   composite_review_threshold: 0.45

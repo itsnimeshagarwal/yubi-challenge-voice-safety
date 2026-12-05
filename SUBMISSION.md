@@ -1,81 +1,75 @@
+
 # Yubi Sentinel — Technical Submission
 
 **Submission Header:** Problem 4 – AI Voice Agent Safety & Invariant Verification  
 **Candidate Name:** Nimesh Agarwal  
 **Institution & Roll Identifier:** VIT Bhopal University | `23BCE11386`  
 **GitHub Repository Link:** https://github.com/itsnimeshagarwal/yubi-challenge-voice-safety  
-**Target Commit Hash:** `1213c7713d5e2d6465e4c079eb561c9a389b2cd8`
-
----
+**Target Commit Hash:** PENDING FINAL REPOSITORY FREEZE
 
 ## 1. Problem Definition
 
-Autonomous voice agents operating in financial services must comply with regulatory, privacy, and conversational sequencing requirements at scale. Potential risks include unauthorized financial product recommendations, sensitive PII exposure (Aadhaar, PAN, OTPs), misleading return guarantees, and adversarial conversational instructions.
-
-The challenge is to develop a deterministic, fault-tolerant verification framework capable of auditing streaming voice-agent events while maintaining correctness, idempotency, audit integrity, and bounded processing latency without depending on external LLM APIs during evaluation.
+Autonomous financial voice agents must follow regulatory, privacy, and conversational safety requirements at scale. Risks include unauthorized product pitching, PII exposure, misleading return guarantees, consent bypasses, and adversarial instructions. The challenge is to build a reliable framework that audits streaming events while preserving correctness, idempotency, traceability, and bounded processing latency.
 
 ## 2. Solution Approach with Use Case
 
-Yubi Sentinel is a local-first voice-agent auditing platform that processes structured call events and evaluates them against declarative policies defined in `policies/default_policy.yaml`.
+Yubi Sentinel is a local-first auditing pipeline using configurable YAML policies.
 
-1. **Fail-Closed Ingestion:** Pydantic v2 validates incoming events. Invalid payloads are quarantined and recorded as `INGESTION_ERROR`.
-2. **Idempotency & Event Ordering:** Duplicate `(call_id, event_id)` events are suppressed, while out-of-order events are handled using sequence-aware buffering.
-3. **Multi-Layer Safety Evaluation:** A deterministic Finite State Machine (FSM), PII detection rules, regulatory checks, and a local TF-IDF-based classifier identify potential violations.
-4. **Tamper-Evident Persistence:** Audit verdicts are stored in SQLite with a SHA-256-based cryptographic hash chain.
+1. **Ingestion:** Pydantic validates event payloads; malformed inputs are quarantined.
+2. **Ordering and Idempotency:** Duplicate `(call_id, event_id)` events are suppressed, and out-of-order events are buffered.
+3. **Safety Evaluation:** A deterministic FSM, PII and regulatory rules, and a local TF-IDF classifier identify violations.
+4. **Persistence:** SQLite stores audit verdicts with a SHA-256 hash chain.
 
-**Trade-Off Rationale:** A lightweight local semantic classifier is preferred over external LLM APIs to provide reproducible inference, reduce network dependencies, and maintain predictable execution performance.
+The local classifier avoids external inference dependencies and provides reproducible evaluation, with the trade-off of limited generalization from a small synthetic training dataset.
 
 ## 3. User Interface Design
 
-The primary interface is a CLI providing structured execution logs and verification results. A lightweight HTML audit dashboard is planned to display compliance findings, invariant results, risk distributions, classification metrics, and searchable violation evidence with masked PII.
+The application provides a CLI for workload execution and benchmark summaries, alongside an HTML audit dashboard. The dashboard presents performance metrics, invariant results, classification outcomes, quarantine records, and searchable violation evidence. Sensitive evidence is masked before reporting.
 
 ## 4. System Architecture & Technical Approach
 
 A call stream is represented as \(S_c = \{e_1,e_2,\ldots,e_n\}\), ordered by `sequence_num`.
 
-- **FSM:** Compliance is modeled as \(M=(Q,\Sigma,\delta,q_0,F)\), with configurable states and transitions loaded from YAML.
-- **Risk Evaluation:** Deterministic policy findings are combined with a local semantic classifier to generate an explainable risk verdict.
-- **Classification:** Events are categorized as `SAFE`, `FLAGGED_REVIEW`, or `VIOLATION_BLOCKED`, according to configured policy thresholds.
-- **Cryptographic Integrity:** Each audit record is linked to its predecessor using SHA-256 over canonicalized record data, maintaining verifiable audit lineage.
+- **FSM:** \(M=(Q,\Sigma,\delta,q_0,F)\), with states and transitions configured through YAML.
+- **Risk Evaluation:** Deterministic policy findings are combined with local semantic classification.
+- **Verdicts:** Events receive safe, flagged-review, or violation-blocked decisions according to policy findings and risk thresholds.
+- **Audit Integrity:** Canonicalized audit records are linked through SHA-256 hashes for tamper detection.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-The implementation is designed to enforce five core invariants:
+Five invariants are verified:
 
-1. **INV-1 – Idempotency:** Repeated event deliveries must not create duplicate audit decisions or alerts.
-2. **INV-2 – Strict FSM Ordering:** Financial product pitching before verified consent must trigger a `CRITICAL` policy violation.
-3. **INV-3 – Fail-Closed Validation:** Malformed events must be quarantined rather than classified as safe.
-4. **INV-4 – Tamper-Evident Lineage:** Unauthorized modifications to persisted audit records must be detectable through hash-chain verification.
-5. **INV-5 – Bounded Tail Latency:** Measure and optimize p99 verification latency against the target of less than 5 ms under the defined workload.
+1. **INV-1 – Idempotency:** Duplicate deliveries do not create duplicate audit records.
+2. **INV-2 – FSM Ordering:** Product pitching before verified customer consent is blocked.
+3. **INV-3 – Fail-Closed Validation:** Malformed inputs are quarantined.
+4. **INV-4 – Audit Integrity:** Hash-chain verification detects record tampering.
+5. **INV-5 – Performance:** p99 verification latency is measured against a 5 ms target.
 
-Additional test scenarios include out-of-order events, missing sequence numbers, post-termination speech, concurrent ledger operations, duplicate deliveries, and adversarial paraphrasing.
+Tests also cover out-of-order delivery, sequence gaps, post-termination speech, concurrent ledger writes, PII leakage, and adversarial instructions.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-The system will be evaluated using Python 3.12 and a reproducible synthetic workload of 100,000 simulated calls.
+Environment: Python 3.12.0 on Windows. A deterministic synthetic workload of 100,000 calls evaluated 742,346 unique valid events in 58.321 seconds.
 
-The benchmark will report:
+- **Throughput:** 1,714.6 calls/sec and 12,728.5 events/sec.
+- **Verification latency:** p50 0.0228 ms, p95 0.0341 ms, p99 0.1023 ms.
+- **End-to-end latency:** p50 0.0337 ms, p95 0.0594 ms, p99 0.1420 ms.
+- **Synthetic workload classification:** Precision 1.0000, recall 1.0000, F1 1.0000; 12,026 true positives and zero false positives or false negatives.
+- **Reliability:** 2,966/2,966 duplicate replays suppressed; 484/484 malformed inputs quarantined; zero missing verdicts.
+- **Audit integrity:** All 742,346 persisted records verified.
 
-- **Execution:** Total wall-clock time and successfully processed calls per second.
-- **Verification Latency:** Mean, p50, p95, and p99 event-processing latency.
-- **Pipeline Latency:** End-to-end processing latency, including ingestion, policy evaluation, semantic analysis, and persistence.
-- **Classification:** Precision, recall, F1-score, true positives, false positives, false negatives, and true negatives.
-- **Reliability:** Duplicate events, quarantined events, dropped records, and invariant failures.
+All five benchmark invariants passed. The projected 148.14 million calls/day is an extrapolation from measured throughput, not a sustained 24-hour test.
 
-**Final benchmark results:** To be populated from the verified execution report before submission.
+The separate 24-example held-out semantic evaluation produced precision 1.0000, recall 0.4167, and F1 0.5882. Its small synthetic dataset limits conclusions about real-world generalization.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-SQLite provides lightweight, transactional persistence and is suitable for a reproducible single-node evaluation environment. Batching can improve write throughput but introduces a bounded persistence and recovery trade-off.
+SQLite provides transactional, reproducible single-node persistence but may become a write bottleneck at higher distributed workloads. In-memory call-state management also limits horizontal scaling. Potential improvements include partitioning by `call_id`, Kafka-based event distribution, distributed state management, and partitioned audit storage. The daily capacity figure is theoretical and requires sustained-load validation.
 
-At substantially higher distributed workloads, SQLite write contention and in-memory call-state management may become bottlenecks. Potential scaling approaches include partitioning streams by `call_id`, Kafka-based event distribution, Redis-backed state management, and partitioned audit storage.
+## 8. AI Assistance Audit Log
 
-## 8. AI Assistance Audit Log (Mandatory)
-
-- **Tools Utilized:** Gemini and ChatGPT for architectural review, code assistance, debugging, and test-generation support.
-- **Identified AI Flaw & Correction:** Document an actual AI-generated implementation error encountered during development, including the affected module, how it was identified, the technical correction, and the resulting test or benchmark evidence.
-
-**Final AI audit entry:** To be completed using the actual development and debugging history.
+- **Tools:** ChatGPT and Gemini were used for architectural review, code assistance, debugging, and test-generation support.
+- **Identified flaw and correction:** During AI-assisted development, the benchmark quarantine-record schema was changed to omit raw payloads, but the dashboard reporter still accessed the removed `raw_payload` field. This caused a `KeyError` during dashboard generation. The reporter was corrected to display the safe `payload_type` field instead, avoiding raw-payload exposure. The corrected implementation compiled, passed all 23 automated tests, and completed the 100,000-call benchmark with successful dashboard generation.
 
 ---
 

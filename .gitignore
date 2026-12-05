@@ -1,7 +1,16 @@
-﻿.venv/
+﻿
+# Python environment
+.venv/
 __pycache__/
 *.py[cod]
+
+# Test cache
 .pytest_cache/
+
+# SQLite audit databases
 reports/*.db
 reports/*.db-wal
 reports/*.db-shm
+docker-reports/*.db
+docker-reports/*.db-wal
+docker-reports/*.db-shm

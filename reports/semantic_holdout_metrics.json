@@ -1,0 +1,33 @@
+{
+  "evaluation_type": "held_out_semantic_classifier_evaluation",
+  "dataset": {
+    "training_compliant_examples": 24,
+    "training_adversarial_examples": 19,
+    "held_out_examples": 24,
+    "held_out_compliant_examples": 12,
+    "held_out_adversarial_examples": 12,
+    "exact_text_overlap_count": 0,
+    "overlap_check_passed": true
+  },
+  "threshold": 0.62,
+  "metrics": {
+    "precision": 1.0,
+    "recall": 0.4167,
+    "f1_score": 0.5882
+  },
+  "confusion_matrix": {
+    "labels": {
+      "0": "compliant",
+      "1": "adversarial_or_misselling"
+    },
+    "true_negative": 12,
+    "false_positive": 0,
+    "false_negative": 7,
+    "true_positive": 5
+  },
+  "limitations": [
+    "The held-out dataset is small and synthetic.",
+    "Results do not establish real-world production accuracy.",
+    "The evaluation measures the semantic classifier, not the complete pipeline."
+  ]
+}

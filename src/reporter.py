@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import html
@@ -7,10 +8,16 @@ from pathlib import Path
 from src.benchmark import BenchmarkReport
 
 
-def write_json_report(report: BenchmarkReport, output_path: str | Path = "reports/benchmark_metrics.json") -> Path:
+def write_json_report(
+    report: BenchmarkReport,
+    output_path: str | Path = "reports/benchmark_metrics.json",
+) -> Path:
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
+    out.write_text(
+        json.dumps(report.to_dict(), indent=2),
+        encoding="utf-8",
+    )
     return out
 
 
@@ -19,9 +26,9 @@ def generate_html_dashboard(
     output_path: str | Path = "reports/audit_dashboard.html",
 ) -> Path:
     """
-    Renders an executive-grade, self-contained dark-mode Observability & Invariant Audit Dashboard
-    with interactive status filter pills, visual rule & latency distribution bars, confusion matrix,
-    cryptographic chain tip metadata, and searchable audit trails.
+    Renders a self-contained dark-mode observability and invariant
+    audit dashboard with interactive filters, rule distribution,
+    latency metrics, confusion matrix, and searchable audit trails.
     """
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -50,6 +57,7 @@ def generate_html_dashboard(
 
     max_rule_cnt = max(report.rule_breakdown.values(), default=1)
     rule_bars = []
+
     rule_descriptions = {
         "FSM-002": "Skipped Compliance Prerequisite State",
         "PII-001": "Unmasked Aadhaar Exposure",
@@ -60,9 +68,11 @@ def generate_html_dashboard(
         "SEM-001": "Semantic Mis-Selling / Prompt Injection",
         "SEQ-001": "Stream Sequence Gap Anomaly",
     }
+
     for rule_id, count in report.rule_breakdown.items():
         pct = min(100.0, (count / max_rule_cnt) * 100.0)
         label = rule_descriptions.get(rule_id, "Policy Rule Trigger")
+
         rule_bars.append(
             f"""
             <div class="bar-item">
@@ -76,9 +86,15 @@ def generate_html_dashboard(
         )
 
     viol_rows = []
+
     for v in report.sample_violations:
         rules_str = ", ".join(v["rules"])
-        status_cls = "badge-fail" if v["status"] == "VIOLATION_BLOCKED" else "badge-warn"
+        status_cls = (
+            "badge-fail"
+            if v["status"] == "VIOLATION_BLOCKED"
+            else "badge-warn"
+        )
+
         viol_rows.append(
             f"""
             <tr class="viol-row" data-status="{html.escape(v['status'])}">
@@ -93,21 +109,31 @@ def generate_html_dashboard(
             """
         )
 
+    # Use the safe quarantine summary fields.
+    # Raw malformed payloads are intentionally not exposed in the dashboard.
     quar_rows = []
+
     for q in report.sample_quarantined:
         quar_rows.append(
             f"""
             <tr>
-              <td class="mono">{html.escape(q['quarantine_id'])}</td>
-              <td><span class="badge badge-warn">{html.escape(q['status'])}</span></td>
-              <td>{html.escape(q['error_reason'])}</td>
-              <td class="mono muted">{html.escape(q['raw_payload'])}</td>
+              <td class="mono">{html.escape(str(q['quarantine_id']))}</td>
+              <td><span class="badge badge-warn">{html.escape(str(q['status']))}</span></td>
+              <td>{html.escape(str(q['error_reason']))}</td>
+              <td class="mono muted">{html.escape(str(q['payload_type']))}</td>
             </tr>
             """
         )
 
-    all_inv_pass = all(i["passed"] for i in report.invariant_checks)
-    top_pill_text = "ALL 5 INVARIANTS VERIFIED &bull; SHA-256 LEDGER INTACT" if all_inv_pass else "INVARIANT ALERT"
+    all_inv_pass = all(
+        i["passed"] for i in report.invariant_checks
+    )
+
+    top_pill_text = (
+        "ALL 5 INVARIANTS VERIFIED &bull; SHA-256 LEDGER INTACT"
+        if all_inv_pass
+        else "INVARIANT ALERT"
+    )
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -323,7 +349,7 @@ def generate_html_dashboard(
       <h2>Fail-Closed Quarantine Log Sample (Malformed Inputs)</h2>
       <table>
         <thead>
-          <tr><th>Quarantine ID</th><th>Status</th><th>Validation Error Reason</th><th>Captured Raw Payload</th></tr>
+          <tr><th>Quarantine ID</th><th>Status</th><th>Validation Error Reason</th><th>Payload Type</th></tr>
         </thead>
         <tbody>
           {''.join(quar_rows)}
@@ -355,5 +381,6 @@ def generate_html_dashboard(
 </body>
 </html>
 """
+
     out.write_text(html_doc, encoding="utf-8")
     return out
